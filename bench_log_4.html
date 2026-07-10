@@ -1,0 +1,1608 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<title>BENCH LOG — 벤치프레스 측정·처방·랭킹</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#101114;
+  --surface:#1B1D22;
+  --surface-2:#24262D;
+  --line:#33353D;
+  --ink:#EDEDE7;
+  --ink-dim:#9A9CA5;
+  --accent:#FF5A2E;
+  --accent-dim:#7A2E18;
+  --good:#57C785;
+  --warn:#E0B04A;
+  --bad:#D9604F;
+  --radius:2px;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font-family:'Inter',sans-serif;
+  min-height:100vh;
+  -webkit-tap-highlight-color:transparent;
+}
+::selection{background:var(--accent);color:#111;}
+.mono{font-family:'JetBrains Mono',monospace;}
+.display{font-family:'Bebas Neue',sans-serif;letter-spacing:0.02em;}
+
+/* ---------- shell ---------- */
+.shell{max-width:720px;margin:0 auto;padding:0 0 64px;}
+.topbar{
+  padding:22px 20px 16px;
+  border-bottom:1px solid var(--line);
+  position:sticky;top:0;background:rgba(16,17,20,0.94);backdrop-filter:blur(6px);
+  z-index:50;
+}
+.topbar .brand{
+  display:flex;align-items:baseline;gap:10px;
+}
+.topbar .brand .mark{
+  width:10px;height:10px;background:var(--accent);flex:none;
+}
+.topbar h1{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:28px;letter-spacing:0.04em;margin:0;
+}
+.topbar p{margin:4px 0 0;color:var(--ink-dim);font-size:12.5px;}
+
+.tabs{
+  display:flex;gap:0;margin:16px 20px 0;
+  border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;
+}
+.tab-btn{
+  flex:1;padding:12px 6px;background:var(--surface);color:var(--ink-dim);
+  border:none;font-family:'Inter',sans-serif;font-weight:700;font-size:12.5px;
+  letter-spacing:0.03em;cursor:pointer;border-right:1px solid var(--line);
+  text-transform:uppercase;
+}
+.tab-btn:last-child{border-right:none;}
+.tab-btn.active{background:var(--accent);color:#111;}
+
+.panel{display:none;padding:20px;}
+.panel.active{display:block;}
+
+/* ---------- form ---------- */
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:10px;}
+.field label{font-size:11px;color:var(--ink-dim);text-transform:uppercase;letter-spacing:0.06em;font-weight:600;}
+.field input, .field select{
+  background:var(--surface);border:1px solid var(--line);color:var(--ink);
+  padding:12px 10px;font-size:15px;border-radius:var(--radius);font-family:'Inter',sans-serif;
+  width:100%;
+}
+.field input:focus, .field select:focus{outline:none;border-color:var(--accent);}
+.seg{display:flex;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;}
+.seg button{flex:1;padding:11px;background:var(--surface);color:var(--ink-dim);border:none;font-weight:700;font-size:13px;cursor:pointer;border-right:1px solid var(--line);}
+.seg button:last-child{border-right:none;}
+.seg button.on{background:var(--ink);color:#111;}
+
+.btn-primary{
+  width:100%;padding:15px;background:var(--accent);color:#111;border:none;
+  font-weight:800;font-size:14px;letter-spacing:0.03em;text-transform:uppercase;
+  border-radius:var(--radius);cursor:pointer;margin-top:6px;
+}
+.btn-primary:active{opacity:0.85;}
+.btn-secondary{
+  width:100%;padding:13px;background:transparent;color:var(--ink);border:1px solid var(--line);
+  font-weight:700;font-size:13px;letter-spacing:0.02em;
+  border-radius:var(--radius);cursor:pointer;margin-top:8px;
+}
+
+/* ---------- result ---------- */
+#result{display:none;margin-top:26px;}
+.result-head{border-top:1px solid var(--line);padding-top:20px;margin-bottom:18px;}
+.result-head .eyebrow{font-size:11px;color:var(--ink-dim);text-transform:uppercase;letter-spacing:0.08em;font-weight:700;}
+.ratio-big{display:flex;align-items:baseline;gap:10px;margin-top:4px;}
+.ratio-big .num{font-family:'Bebas Neue';font-size:56px;line-height:1;color:var(--accent);}
+.ratio-big .unit{color:var(--ink-dim);font-size:13px;}
+.category-badge{
+  display:inline-block;padding:7px 12px;border-radius:var(--radius);
+  font-weight:800;font-size:13px;letter-spacing:0.02em;margin-top:10px;
+}
+
+/* barbell gauge — signature element */
+.bar-gauge{margin:26px 0 10px;}
+.bar-gauge .rail{
+  position:relative;height:34px;border:1px solid var(--line);
+  background:repeating-linear-gradient(90deg,var(--surface) 0 16.6%,var(--surface-2) 16.6% 33.2%);
+  display:flex;
+}
+.bar-gauge .rail .seg-band{flex:1;position:relative;border-right:1px solid var(--line);}
+.bar-gauge .rail .seg-band:last-child{border-right:none;}
+.bar-gauge .plate{
+  position:absolute;top:-9px;width:6px;height:52px;background:var(--ink);
+  border-radius:1px;box-shadow:0 0 0 2px var(--bg),0 0 10px rgba(255,90,46,0.7);
+  transition:left 0.5s cubic-bezier(.2,.8,.2,1);
+}
+.bar-gauge .plate::after{
+  content:'';position:absolute;left:-3px;top:6px;width:12px;height:6px;background:var(--accent);
+}
+.gauge-labels{display:flex;font-size:9.5px;color:var(--ink-dim);margin-top:6px;text-transform:uppercase;letter-spacing:0.03em;}
+.gauge-labels span{flex:1;text-align:center;}
+.gauge-labels span:first-child{text-align:left;}
+.gauge-labels span:last-child{text-align:right;}
+.pct-note{margin-top:10px;color:var(--ink-dim);font-size:12.5px;}
+
+/* prescription */
+.rx{margin-top:26px;border-top:1px solid var(--line);padding-top:18px;}
+.rx .eyebrow{font-size:11px;color:var(--ink-dim);text-transform:uppercase;letter-spacing:0.08em;font-weight:700;margin-bottom:10px;}
+.rx-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;}
+.rx-card h3{margin:0 0 10px;font-family:'Bebas Neue';font-size:20px;letter-spacing:0.02em;color:var(--accent);}
+.rx-card ul{margin:0;padding-left:18px;color:var(--ink);font-size:13.5px;line-height:1.75;}
+.rx-split{color:var(--ink-dim);font-size:12px;font-weight:600;margin-bottom:12px;text-transform:uppercase;letter-spacing:0.03em;}
+.rx-ex{padding:10px 0;border-top:1px solid var(--line);}
+.rx-ex:first-of-type{border-top:none;}
+.rx-ex-name{font-weight:700;font-size:13.5px;color:var(--ink);}
+.rx-ex-meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px;font-size:11.5px;color:var(--ink-dim);}
+.rx-ex-meta b{color:var(--accent);font-weight:700;}
+.rx-card .note{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);color:var(--ink-dim);font-size:12px;line-height:1.6;}
+
+/* reference table (표 3-11 원본) */
+.ref-section{margin-top:30px;border-top:1px solid var(--line);padding-top:18px;}
+.ref-section .eyebrow{font-size:11px;color:var(--ink-dim);text-transform:uppercase;letter-spacing:0.08em;font-weight:700;margin-bottom:10px;}
+.ref-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px;}
+.ref-head .seg{width:150px;}
+.ref-legend{font-size:10.5px;color:var(--ink-dim);display:flex;gap:12px;}
+.ref-legend span{display:inline-flex;align-items:center;gap:5px;}
+.ref-legend i{width:9px;height:9px;display:inline-block;border-radius:1px;}
+.ref-legend .lc1{background:var(--accent-dim);}
+.ref-legend .lc2{background:rgba(255,90,46,0.9);}
+.table-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);}
+#ref-table{width:100%;border-collapse:collapse;font-family:'JetBrains Mono',monospace;font-size:11px;min-width:560px;}
+#ref-table th{position:sticky;top:0;background:var(--surface-2);color:var(--ink-dim);text-transform:uppercase;letter-spacing:0.02em;font-weight:700;padding:8px 7px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:10px;}
+#ref-table td{padding:6px 7px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap;color:var(--ink);}
+#ref-table td.cat-cell{text-align:left;color:var(--ink-dim);font-family:'Inter',sans-serif;font-size:10.5px;font-weight:600;border-right:1px solid var(--line);}
+#ref-table td.pct-cell{color:var(--ink-dim);border-right:1px solid var(--line);}
+#ref-table td.hl-col{background:var(--accent-dim);}
+#ref-table tr.hl-row td{background:rgba(255,90,46,0.16);}
+#ref-table tr.hl-row td.hl-col{background:var(--accent);color:#111;font-weight:800;}
+
+/* ---------- motion tab ---------- */
+.cam-wrap{position:relative;background:#000;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;aspect-ratio:3/4;}
+.cam-wrap video, .cam-wrap canvas{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;}
+.cam-wrap canvas{transform:scaleX(-1);}
+.cam-wrap video{transform:scaleX(-1);}
+.cam-hud{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;pointer-events:none;}
+.hud-chip{background:rgba(16,17,20,0.75);border:1px solid var(--line);padding:5px 9px;font-size:11px;font-weight:700;border-radius:var(--radius);}
+.hud-chip.rep{background:var(--accent);color:#111;border-color:var(--accent);}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:14px;}
+.stat-box{background:var(--surface);border:1px solid var(--line);padding:12px 8px;text-align:center;border-radius:var(--radius);}
+.stat-box .v{font-family:'Bebas Neue';font-size:30px;color:var(--accent);line-height:1;}
+.stat-box .l{font-size:9.5px;color:var(--ink-dim);text-transform:uppercase;letter-spacing:0.04em;margin-top:4px;}
+.status-line{margin-top:12px;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);font-size:12.5px;color:var(--ink-dim);font-family:'JetBrains Mono',monospace;}
+.status-line.ok{color:var(--good);border-color:var(--good);}
+.status-line.down{color:var(--bad);border-color:var(--bad);}
+.cam-note{margin-top:14px;font-size:11.5px;color:var(--ink-dim);line-height:1.6;}
+.motion-btns{display:flex;gap:8px;margin-top:14px;}
+.motion-btns .btn-primary, .motion-btns .btn-secondary{margin-top:0;}
+
+/* ---------- ranking ---------- */
+.rank-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+.rank-head h2{font-family:'Bebas Neue';font-size:24px;margin:0;letter-spacing:0.02em;}
+.refresh-btn{background:transparent;border:1px solid var(--line);color:var(--ink-dim);padding:8px 12px;font-size:11px;font-weight:700;border-radius:var(--radius);cursor:pointer;text-transform:uppercase;}
+.rank-row{
+  display:grid;grid-template-columns:32px 1fr auto;gap:12px;align-items:center;
+  padding:13px 4px;border-bottom:1px solid var(--line);
+}
+.rank-row .place{font-family:'Bebas Neue';font-size:22px;color:var(--ink-dim);}
+.rank-row.top1 .place, .rank-row.top1 .name{color:var(--accent);}
+.rank-row .name{font-weight:700;font-size:14px;}
+.rank-row .meta{font-size:11px;color:var(--ink-dim);margin-top:2px;}
+.rank-row .ratio{font-family:'JetBrains Mono';font-weight:700;font-size:15px;text-align:right;}
+.rank-row .ratio .cat{display:block;font-size:9.5px;color:var(--ink-dim);font-weight:400;text-align:right;margin-top:2px;}
+.empty-state{padding:40px 10px;text-align:center;color:var(--ink-dim);font-size:13px;line-height:1.7;}
+.me-tag{display:inline-block;margin-left:6px;background:var(--accent);color:#111;font-size:9px;padding:2px 5px;border-radius:2px;font-weight:800;vertical-align:middle;}
+
+.footer-note{margin:34px 20px 0;padding-top:16px;border-top:1px solid var(--line);color:var(--ink-dim);font-size:11px;line-height:1.7;}
+#cam-video,#cam-canvas,video,canvas{pointer-events:none!important;touch-action:none;}
+button,.btn,input,select,textarea,[role="button"]{touch-action:manipulation;}
+/* ---------- 1RM 간접 측정 헬퍼 ---------- */
+.helper-box{
+  margin-top:10px;border:1px solid var(--line);border-radius:var(--radius);
+  overflow:hidden;
+}
+.helper-tabs{display:flex;border-bottom:1px solid var(--line);}
+.helper-tab{
+  flex:1;padding:11px 6px;background:transparent;border:none;
+  color:var(--muted);font-weight:700;font-size:12px;cursor:pointer;
+  border-right:1px solid var(--line);
+}
+.helper-tab:last-child{border-right:none;}
+.helper-tab.on{background:rgba(255,90,46,0.1);color:var(--accent);}
+.helper-panel{padding:13px;}
+.helper-desc{font-size:11.5px;color:var(--muted);line-height:1.55;margin:0 0 10px;}
+.helper-result{
+  display:none;margin-top:10px;padding:11px 12px;
+  background:rgba(255,90,46,0.08);border-left:3px solid var(--accent);
+  border-radius:0 var(--radius) var(--radius) 0;
+  font-size:12.5px;line-height:1.6;
+}
+.helper-result.show{display:block;}
+.helper-result b{font-size:16px;color:var(--accent);}
+.helper-result .apply-link{
+  display:inline-block;margin-top:6px;color:var(--ink);
+  text-decoration:underline;cursor:pointer;font-weight:700;font-size:12px;
+}
+
+/* ---------- 락아웃 타이밍 ---------- */
+.lockout-panel{
+  margin-top:12px;border:1px solid var(--line);border-radius:var(--radius);padding:13px;
+}
+.lockout-panel .eyebrow{margin-bottom:8px;}
+.lockout-bars{display:flex;flex-direction:column;gap:6px;}
+.lo-row{display:flex;align-items:center;gap:8px;font-size:11.5px;}
+.lo-row .lo-label{width:52px;color:var(--muted);font-weight:700;flex-shrink:0;}
+.lo-track{flex:1;height:14px;background:rgba(255,255,255,0.05);border-radius:7px;overflow:hidden;}
+.lo-fill{height:100%;border-radius:7px;transition:width .3s;}
+.lo-fill.left{background:#5AA8F0;}
+.lo-fill.right{background:var(--accent);}
+.lo-verdict{margin-top:8px;font-size:12px;line-height:1.5;color:var(--muted);}
+.lo-verdict b{color:var(--ink);}
+.lo-log{margin-top:8px;font-size:10.5px;color:var(--muted);max-height:70px;overflow-y:auto;font-family:monospace;}
+
+/* ---------- 모드 토글 (실시간/사진) ---------- */
+.mode-toggle{display:flex;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;margin-bottom:10px;}
+.mode-toggle button{
+  flex:1;padding:11px 6px;background:transparent;border:none;
+  color:var(--muted);font-weight:700;font-size:12.5px;cursor:pointer;
+  border-right:1px solid var(--line);
+}
+.mode-toggle button:last-child{border-right:none;}
+.mode-toggle button.on{background:var(--accent);color:#111;}
+
+/* ---------- 폼 체크 (기울기·아치) ---------- */
+.form-check-panel{
+  margin-top:12px;border:1px solid var(--line);border-radius:var(--radius);padding:13px;
+}
+.fc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;}
+.fc-box{background:rgba(255,255,255,0.03);border-radius:var(--radius);padding:11px;}
+.fc-box .fc-label{font-size:10.5px;color:var(--muted);font-weight:700;margin-bottom:5px;}
+.fc-box .fc-val{font-size:19px;font-weight:800;font-family:monospace;}
+.fc-box .fc-val.ok{color:#3ddc84;}
+.fc-box .fc-val.warn{color:#ffcf4d;}
+.fc-box .fc-val.bad{color:var(--accent);}
+.fc-box .fc-note{font-size:10.5px;color:var(--muted);margin-top:4px;line-height:1.4;}
+
+/* ---------- 부상 위험 지수 ---------- */
+.risk-panel{margin-top:12px;border:1px solid var(--line);border-radius:var(--radius);padding:13px;}
+.risk-gauge-wrap{margin-top:10px;}
+.risk-gauge-track{
+  height:16px;border-radius:8px;overflow:hidden;position:relative;
+  background:linear-gradient(90deg,#3ddc84 0%,#ffcf4d 50%,#ff4d4d 100%);
+}
+.risk-gauge-marker{
+  position:absolute;top:-4px;width:4px;height:24px;background:#fff;
+  border-radius:2px;left:0%;transition:left .4s;box-shadow:0 0 0 1px #000;
+}
+.risk-gauge-labels{display:flex;justify-content:space-between;font-size:9.5px;color:var(--muted);margin-top:4px;}
+.risk-score-row{display:flex;align-items:baseline;gap:8px;margin-top:10px;}
+.risk-score-num{font-size:28px;font-weight:800;font-family:monospace;}
+.risk-score-num.ok{color:#3ddc84;}
+.risk-score-num.warn{color:#ffcf4d;}
+.risk-score-num.bad{color:var(--accent);}
+.risk-score-label{font-size:11px;color:var(--muted);}
+.risk-verdict{margin-top:8px;font-size:12px;line-height:1.55;color:var(--muted);}
+.risk-verdict b{color:var(--ink);}
+.risk-factors{margin-top:8px;font-size:10.5px;color:var(--muted);line-height:1.7;}
+
+/* ---------- 사진 업로드 ---------- */
+.photo-empty{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:10px;color:var(--muted);
+  font-size:12.5px;text-align:center;padding:0 24px;
+}
+.photo-empty .icon{font-size:32px;}
+.hidden{display:none!important;}
+
+/* ---------- 고스트 렙 비교 ---------- */
+.ghost-panel{margin-top:12px;border:1px solid var(--line);border-radius:var(--radius);padding:13px;}
+.ghost-panel .eyebrow{margin-bottom:8px;}
+.ghost-status{font-size:12px;line-height:1.55;color:var(--muted);margin-bottom:10px;}
+.ghost-status b{color:var(--ink);}
+.ghost-legend{display:flex;gap:14px;margin-bottom:10px;font-size:11px;color:var(--muted);}
+.ghost-legend span{display:inline-flex;align-items:center;gap:5px;}
+.ghost-swatch{width:14px;height:3px;border-radius:2px;display:inline-block;}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <div class="topbar">
+    <div class="brand"><div class="mark"></div><h1>BENCH LOG</h1></div>
+    <p>연령·성별 백분위 기반 벤치프레스 측정 · 처방 · 모션 분석 · 랭킹</p>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="measure">측정 · 처방</button>
+    <button class="tab-btn" data-tab="motion">모션 측정</button>
+    <button class="tab-btn" data-tab="rank">랭킹</button>
+  </div>
+
+  <!-- ============ TAB 1: 측정 & 처방 ============ -->
+  <div class="panel active" id="panel-measure">
+    <div class="field">
+      <label>이름</label>
+      <input type="text" id="in-name" placeholder="예: 홍길동" maxlength="12" />
+    </div>
+
+    <div class="field">
+      <label>성별</label>
+      <div class="seg">
+        <button type="button" class="on" data-gender="M">남성</button>
+        <button type="button" data-gender="F">여성</button>
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div class="field">
+        <label>나이</label>
+        <input type="number" id="in-age" placeholder="만 나이" min="10" max="99" />
+      </div>
+      <div class="field">
+        <label>체중 (kg)</label>
+        <input type="number" id="in-weight" placeholder="예: 72" min="20" max="250" step="0.1" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label>벤치프레스 1RM (kg)</label>
+      <input type="number" id="in-1rm" placeholder="1회 최대 들어올린 무게" min="1" max="400" step="0.5" />
+    </div>
+
+    <!-- 1RM 간접 측정 헬퍼 -->
+    <div class="helper-box">
+      <div class="helper-tabs">
+        <button type="button" class="helper-tab on" data-h="reps">반복수로 1RM 계산</button>
+        <button type="button" class="helper-tab" data-h="grip">악력으로 예측</button>
+      </div>
+
+      <div class="helper-panel" id="hp-reps">
+        <p class="helper-desc">1RM을 직접 측정하기 어렵다면, 가벼운 무게로 여러 번 반복한 기록으로 추정할 수 있어요. (Epley·Brzycki 공식 평균)</p>
+        <div class="field-row">
+          <div class="field"><label>들어올린 무게 (kg)</label>
+            <input type="number" id="h-weight" placeholder="예: 60" min="1" max="400" step="0.5"></div>
+          <div class="field"><label>반복 횟수 (2~12회)</label>
+            <input type="number" id="h-reps" placeholder="예: 8" min="2" max="12"></div>
+        </div>
+        <button type="button" class="btn-secondary" id="btn-calc-1rm">1RM 계산하기</button>
+        <div class="helper-result" id="h-reps-result"></div>
+      </div>
+
+      <div class="helper-panel" id="hp-grip" style="display:none">
+        <p class="helper-desc">악력(소근육 근력)으로 벤치프레스 1RM(대근육 근력)을 대략 예측합니다. 개인차가 크므로 참고용으로만 활용하세요.</p>
+        <div class="field-row">
+          <div class="field"><label>최대 악력 (kg)</label>
+            <input type="number" id="h-grip" placeholder="예: 45" min="5" max="120" step="0.1"></div>
+        </div>
+        <button type="button" class="btn-secondary" id="btn-calc-grip">벤치 1RM 예측하기</button>
+        <div class="helper-result" id="h-grip-result"></div>
+      </div>
+    </div>
+
+    <button class="btn-primary" id="btn-measure">내 수준 측정하기</button>
+
+    <div id="result">
+      <div class="result-head">
+        <div class="eyebrow" id="res-context">RESULT</div>
+        <div class="ratio-big">
+          <div class="num" id="res-ratio">0.00</div>
+          <div class="unit">체중비 (1RM ÷ 체중)</div>
+        </div>
+        <div class="category-badge" id="res-badge">-</div>
+      </div>
+
+      <div class="bar-gauge">
+        <div class="rail" id="gauge-rail">
+          <div class="seg-band"></div><div class="seg-band"></div><div class="seg-band"></div>
+          <div class="seg-band"></div><div class="seg-band"></div><div class="seg-band"></div>
+          <div class="plate" id="gauge-plate" style="left:0%"></div>
+        </div>
+        <div class="gauge-labels">
+          <span>매우부족</span><span>부족</span><span>양호</span><span>우수</span><span>훌륭</span><span>매우훌륭</span>
+        </div>
+        <div class="pct-note" id="res-note"></div>
+      </div>
+
+      <div class="rx">
+        <div class="eyebrow">추천 운동 처방</div>
+        <div class="rx-card">
+          <h3 id="rx-title">-</h3>
+          <div class="rx-split" id="rx-split"></div>
+          <div id="rx-list"></div>
+          <div class="note" id="rx-note"></div>
+        </div>
+      </div>
+
+      <button class="btn-secondary" id="btn-submit-rank">이 기록 랭킹에 올리기</button>
+    </div>
+
+    <div class="ref-section">
+      <div class="eyebrow">기준표 원본 (표 3-11) — 연령별 남성과 여성의 상체 근력에 대한 체력 범주</div>
+      <div class="ref-head">
+        <div class="seg">
+          <button type="button" class="on" data-refgender="M">남자 표</button>
+          <button type="button" data-refgender="F">여자 표</button>
+        </div>
+        <div class="ref-legend">
+          <span><i class="lc1"></i>내 연령대</span>
+          <span><i class="lc2"></i>내 위치</span>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table id="ref-table"></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ TAB 2: 모션 측정 ============ -->
+  <div class="panel" id="panel-motion">
+    <div class="mode-toggle">
+      <button type="button" class="on" data-mode="live">실시간 카메라</button>
+      <button type="button" data-mode="photo">저장된 사진으로 확인</button>
+    </div>
+
+    <div class="cam-wrap" id="cam-wrap">
+      <video id="cam-video" autoplay playsinline muted></video>
+      <canvas id="cam-canvas"></canvas>
+      <div class="photo-empty hidden" id="photo-empty">
+        <div class="icon">📷</div>
+        <div>측면 또는 정면에서 촬영한<br>벤치프레스 사진을 선택해주세요.</div>
+      </div>
+      <div class="cam-hud">
+        <div class="hud-chip" id="hud-angle">각도 --°</div>
+        <div class="hud-chip rep" id="hud-rep">0 REP</div>
+      </div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-box"><div class="v" id="stat-reps">0</div><div class="l">Reps</div></div>
+      <div class="stat-box"><div class="v" id="stat-angle">--</div><div class="l">팔꿈치 각도</div></div>
+      <div class="stat-box"><div class="v" id="stat-chest">--</div><div class="l">가슴 터치</div></div>
+      <div class="stat-box"><div class="v" id="stat-lockout">--</div><div class="l">락아웃 차이</div></div>
+    </div>
+
+    <!-- 좌우 락아웃 타이밍 분석 -->
+    <div class="lockout-panel" id="lockout-panel">
+      <div class="eyebrow">좌우 팔 락아웃 타이밍 분석</div>
+      <div class="lockout-bars">
+        <div class="lo-row"><span class="lo-label">왼팔</span>
+          <div class="lo-track"><div class="lo-fill left" id="lo-left" style="width:0%"></div></div></div>
+        <div class="lo-row"><span class="lo-label">오른팔</span>
+          <div class="lo-track"><div class="lo-fill right" id="lo-right" style="width:0%"></div></div></div>
+      </div>
+      <div class="lo-verdict" id="lo-verdict">렙을 수행하면 어느 팔이 먼저 펴지는지 좌우 시간차(ms)를 분석합니다. 정면 촬영에서 가장 정확합니다.</div>
+      <div class="lo-log" id="lo-log"></div>
+    </div>
+
+    <!-- 고스트 렙 비교 -->
+    <div class="ghost-panel">
+      <div class="eyebrow">고스트 렙 비교</div>
+      <div class="ghost-legend">
+        <span><span class="ghost-swatch" style="background:rgba(90,168,240,0.9)"></span>현재 렙</span>
+        <span><span class="ghost-swatch" style="background:rgba(255,255,255,0.5)"></span>고스트 (최고 기록)</span>
+      </div>
+      <div class="ghost-status" id="ghost-status">아직 비교 기준이 없습니다. 렙을 완료하면 가장 안정적인 폼이 자동으로 고스트 기준으로 저장됩니다.</div>
+      <button type="button" class="btn-secondary" id="btn-ghost-toggle">고스트 표시 끄기</button>
+    </div>
+
+    <!-- 바벨 기울기 · 아치 각도 -->
+    <div class="form-check-panel">
+      <div class="eyebrow">폼 체크 — 바벨 기울기 · 아치 각도</div>
+      <div class="fc-grid">
+        <div class="fc-box">
+          <div class="fc-label">바벨 수평 기울기</div>
+          <div class="fc-val" id="fc-tilt">--</div>
+          <div class="fc-note" id="fc-tilt-note">양 손목 높이 차이로 추정. 정면 촬영 권장.</div>
+        </div>
+        <div class="fc-box">
+          <div class="fc-label">아치(브릿지) 각도</div>
+          <div class="fc-val" id="fc-arch">--</div>
+          <div class="fc-note" id="fc-arch-note">엉덩이·어깨 라인 각도. 측면 촬영 권장.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 부상 위험 지수 -->
+    <div class="risk-panel">
+      <div class="eyebrow">부상 위험 지수</div>
+      <div class="risk-score-row">
+        <div class="risk-score-num" id="risk-num">--</div>
+        <div class="risk-score-label">/ 100 (낮을수록 안전)</div>
+      </div>
+      <div class="risk-gauge-wrap">
+        <div class="risk-gauge-track"><div class="risk-gauge-marker" id="risk-marker"></div></div>
+        <div class="risk-gauge-labels"><span>안전</span><span>주의</span><span>위험</span></div>
+      </div>
+      <div class="risk-verdict" id="risk-verdict">세트를 진행하면 락아웃 좌우차·바벨 기울기·아치 각도를 종합해 위험 지수를 계산합니다.</div>
+      <div class="risk-factors" id="risk-factors"></div>
+    </div>
+
+    <div class="status-line" id="motion-status">카메라를 시작하면 자세 추적이 시작됩니다. 양팔이 모두 보이는 정면 촬영에서 렙 카운트와 좌우 락아웃 분석이 가장 정확합니다.</div>
+
+    <div class="motion-btns" id="live-btns">
+      <button class="btn-primary" id="btn-cam-start" style="flex:1;">카메라 시작</button>
+      <button class="btn-secondary" id="btn-cam-reset" style="flex:1;">리셋</button>
+    </div>
+    <div class="motion-btns hidden" id="photo-btns">
+      <button class="btn-primary" id="btn-photo-pick" style="flex:1;">사진 선택</button>
+      <button class="btn-secondary" id="btn-photo-clear" style="flex:1;">지우기</button>
+    </div>
+    <input type="file" id="photo-input" accept="image/*" style="display:none">
+    <button class="btn-secondary" id="btn-save-set">이 세트 기록 저장</button>
+
+    <p class="cam-note">
+      팔꿈치가 접혀 손목이 어깨선 높이까지 내려오면 '다운', 팔이 완전히 펴지면 '업'으로 판정하여 1회로 카운트합니다.
+      바벨 자체를 인식하는 것이 아니라 신체 관절(어깨·팔꿈치·손목) 좌표로 추정하는 방식이므로, 실제 바벨의 가슴 접촉 여부와 약간의 오차가 있을 수 있습니다.
+      카메라 권한을 허용해야 하며, 촬영 영상은 기기 밖으로 전송되지 않고 브라우저 안에서만 처리됩니다.
+    </p>
+  </div>
+
+  <!-- ============ TAB 3: 랭킹 ============ -->
+  <div class="panel" id="panel-rank">
+    <div class="rank-head">
+      <h2>리더보드</h2>
+      <button class="refresh-btn" id="btn-refresh-rank">새로고침</button>
+    </div>
+    <div id="rank-list">
+      <div class="empty-state">아직 등록된 기록이 없습니다.<br/>측정 탭에서 결과를 확인한 뒤 '랭킹에 올리기'를 눌러보세요.</div>
+    </div>
+    <p class="cam-note" style="margin-top:18px;">
+      랭킹은 이 앱을 사용하는 모든 사용자에게 공개적으로 표시됩니다. 이름은 실명 대신 별명을 사용해도 좋습니다.
+    </p>
+  </div>
+
+  <div class="footer-note">
+    기준 데이터: 연령·성별 상체 근력(벤치프레스 체중비) 백분위 표 (Cooper Institute, 2013). 본 결과는 참고용이며 의학적 진단을 대체하지 않습니다.
+  </div>
+</div>
+
+<script>
+/* ===================== 데이터: 표 3-11 ===================== */
+const AGE_GROUPS = ['<20','20-29','30-39','40-49','50-59','60+'];
+const PERCENTILES = [99,95,90,85,80,75,70,65,60,55,50,45,40,35,30,25,20,15,10,5,1];
+
+const MALE = {
+  '<20':   [1.76,1.76,1.46,1.38,1.34,1.29,1.24,1.23,1.19,1.16,1.13,1.10,1.06,1.01,0.96,0.93,0.89,0.86,0.81,0.76,0.76],
+  '20-29': [1.63,1.63,1.48,1.37,1.32,1.26,1.22,1.18,1.14,1.10,1.06,1.03,0.99,0.96,0.93,0.90,0.88,0.84,0.80,0.72,0.72],
+  '30-39': [1.35,1.35,1.24,1.17,1.12,1.08,1.04,1.01,0.98,0.96,0.93,0.90,0.88,0.86,0.83,0.81,0.78,0.75,0.71,0.65,0.65],
+  '40-49': [1.20,1.20,1.10,1.04,1.00,0.96,0.93,0.90,0.88,0.86,0.84,0.82,0.80,0.78,0.76,0.74,0.72,0.69,0.65,0.59,0.59],
+  '50-59': [1.05,1.05,0.97,0.93,0.90,0.87,0.84,0.81,0.79,0.77,0.75,0.73,0.71,0.70,0.68,0.66,0.63,0.60,0.57,0.53,0.53],
+  '60+':   [0.94,0.94,0.89,0.84,0.82,0.79,0.77,0.74,0.72,0.70,0.68,0.67,0.66,0.65,0.63,0.60,0.57,0.56,0.53,0.49,0.49]
+};
+const FEMALE = {
+  '<20':   [0.88,0.88,0.83,0.81,0.77,0.76,0.74,0.70,0.65,0.64,0.63,0.60,0.58,0.57,0.56,0.55,0.53,0.52,0.50,0.41,0.41],
+  '20-29': [1.01,1.01,0.90,0.83,0.80,0.77,0.74,0.72,0.70,0.68,0.65,0.63,0.59,0.58,0.56,0.53,0.51,0.50,0.48,0.44,0.44],
+  '30-39': [0.82,0.82,0.76,0.72,0.70,0.65,0.63,0.62,0.60,0.58,0.57,0.55,0.53,0.52,0.51,0.49,0.47,0.45,0.42,0.39,0.39],
+  '40-49': [0.77,0.77,0.71,0.66,0.62,0.60,0.57,0.55,0.54,0.53,0.52,0.51,0.50,0.48,0.47,0.45,0.43,0.42,0.38,0.35,0.35],
+  '50-59': [0.68,0.68,0.61,0.57,0.55,0.53,0.52,0.50,0.48,0.47,0.46,0.45,0.44,0.43,0.42,0.41,0.39,0.38,0.37,0.31,0.31],
+  '60+':   [0.72,0.72,0.64,0.59,0.54,0.53,0.51,0.48,0.47,0.46,0.45,0.44,0.43,0.41,0.40,0.39,0.38,0.36,0.33,0.26,0.26]
+};
+
+const CATEGORIES = [
+  {min:95, key:'superior', label:'매우 훌륭함 (Superior)', color:'#FF5A2E'},
+  {min:80, key:'excellent', label:'훌륭함 (Excellent)', color:'#E0812A'},
+  {min:60, key:'good', label:'우수함 (Good)', color:'#57C785'},
+  {min:40, key:'fair', label:'양호함 (Fair)', color:'#E0B04A'},
+  {min:20, key:'poor', label:'부족함 (Poor)', color:'#D98A4F'},
+  {min:0,  key:'verypoor', label:'매우 부족함 (Very Poor)', color:'#D9604F'}
+];
+
+const RX = {
+  superior: {
+    title:'파워 피크 프로그램',
+    split:'주 2회 (48~72시간 간격을 두고 배치)',
+    exercises:[
+      {name:'벤치프레스', scheme:'3세트 × 3회', intensity:'90%1RM', rest:'3~5분'},
+      {name:'인클라인 벤치프레스', scheme:'3세트 × 5회', intensity:'75%1RM', rest:'2~3분'},
+      {name:'클로즈그립 벤치프레스', scheme:'3세트 × 6회', intensity:'70%1RM', rest:'2분'},
+      {name:'딥스 (가중 가능)', scheme:'3세트 × 8회', intensity:'체중 또는 +5~10kg', rest:'90초'}
+    ],
+    note:'이미 상위권 수준입니다. 세션 시작 전 밴드 숄더 워밍업 5분, 종료 후 흉근·어깨 스트레칭을 반드시 포함하세요. 분기별로 1RM을 재측정해 강도를 재조정하세요.'
+  },
+  excellent: {
+    title:'근력 + 근비대 병행 프로그램',
+    split:'주 2~3회',
+    exercises:[
+      {name:'벤치프레스', scheme:'5세트 × 5회 (5x5)', intensity:'80~85%1RM', rest:'2~3분'},
+      {name:'덤벨 벤치프레스', scheme:'3세트 × 8회', intensity:'중간 무게, 마지막 세트 실패 직전까지', rest:'90초'},
+      {name:'오버헤드 프레스', scheme:'3세트 × 8회', intensity:'중간 무게', rest:'90초'},
+      {name:'로테이터 커프 밴드 운동', scheme:'2세트 × 15회', intensity:'가벼운 밴드', rest:'30초'}
+    ],
+    note:'2주마다 벤치프레스 중량을 2.5kg씩 올려보세요(점진적 과부하). 벤치 하단(가슴 접촉 지점)에서 정체되는 느낌이 있다면 포즈 프레스(3초 정지 후 밀기)를 추가하면 도움이 됩니다.'
+  },
+  good: {
+    title:'표준 근력 향상 프로그램',
+    split:'주 2~3회',
+    exercises:[
+      {name:'벤치프레스', scheme:'4세트 × 6~8회', intensity:'70~80%1RM', rest:'2분'},
+      {name:'푸시업 (또는 변형)', scheme:'3세트 × 최대반복', intensity:'맨몸', rest:'60초'},
+      {name:'딥스', scheme:'3세트 × 8~10회', intensity:'체중', rest:'60~90초'},
+      {name:'밴드 풀어파트', scheme:'3세트 × 15회', intensity:'가벼운 밴드', rest:'30초'}
+    ],
+    note:'벤치프레스 세트마다 견갑골을 뒤로 모아 고정(후인)하고 허리 아치를 유지하는지 점검하세요. 이 루틴을 꾸준히 지키면 3~4개월 내 Excellent 구간 진입이 가능합니다.'
+  },
+  fair: {
+    title:'기초 다지기 + 점진적 과부하',
+    split:'주 3회',
+    exercises:[
+      {name:'벤치프레스', scheme:'3세트 × 8~12회', intensity:'60~70%1RM', rest:'90초'},
+      {name:'빈 바(empty bar) 또는 스미스머신 프레스', scheme:'2세트 × 10회', intensity:'폼 연습용 가벼운 무게', rest:'60초'},
+      {name:'페이스풀', scheme:'3세트 × 15회', intensity:'가벼운 밴드/케이블', rest:'45초'},
+      {name:'덤벨 트라이셉스 익스텐션', scheme:'3세트 × 12회', intensity:'가벼운~중간 무게', rest:'45초'}
+    ],
+    note:'이 단계에서는 무게보다 자세 일관성이 먼저입니다. 매 세션 그립 너비와 바 궤적(수직 상승 여부)을 기록해 비교해보세요.'
+  },
+  poor: {
+    title:'근력 기반 다지기 프로그램',
+    split:'주 3회',
+    exercises:[
+      {name:'벤치프레스 (또는 머신 체스트프레스)', scheme:'3세트 × 10~15회', intensity:'50~60%1RM', rest:'90초'},
+      {name:'무릎 푸시업 → 일반 푸시업', scheme:'3세트 × 최대반복', intensity:'맨몸, 단계적 진행', rest:'60초'},
+      {name:'덤벨 체스트프레스', scheme:'3세트 × 12회', intensity:'가벼운 무게', rest:'60초'},
+      {name:'밴드 워밍업 루틴', scheme:'세션 시작 시 5분', intensity:'가벼운 밴드', rest:'-'}
+    ],
+    note:'무리한 중량 증가보다 정확한 동작 학습이 최우선입니다. 가능하다면 트레이너에게 자세 지도를 1~2회 받아보는 것을 추천합니다.'
+  },
+  verypoor: {
+    title:'입문 단계 프로그램',
+    split:'주 2~3회, 무리하지 않는 범위',
+    exercises:[
+      {name:'머신 체스트프레스 또는 스미스머신 프레스', scheme:'3세트 × 10~15회', intensity:'가벼운 무게', rest:'90초'},
+      {name:'벽 푸시업', scheme:'2세트 × 10~15회', intensity:'맨몸', rest:'60초'},
+      {name:'무릎 푸시업', scheme:'2세트 × 8~10회 (가능한 만큼)', intensity:'맨몸', rest:'60초'},
+      {name:'어깨 가동성 스트레칭', scheme:'세션 시작 시 5분', intensity:'-', rest:'-'}
+    ],
+    note:'기초 체력 형성이 목표인 단계입니다. 벽 푸시업이 쉬워지면 무릎 푸시업으로, 그것도 쉬워지면 일반 푸시업으로 넘어가세요. 통증이 있다면 즉시 중단하고 전문가와 상담하세요.'
+  }
+};
+
+function getAgeGroup(age){
+  if(age < 20) return '<20';
+  if(age < 30) return '20-29';
+  if(age < 40) return '30-39';
+  if(age < 50) return '40-49';
+  if(age < 60) return '50-59';
+  return '60+';
+}
+function findPercentile(ratio, arr){
+  for(let i=0;i<arr.length;i++){
+    if(ratio >= arr[i]) return PERCENTILES[i];
+  }
+  return 1;
+}
+function getCategory(pct){
+  for(const c of CATEGORIES){ if(pct >= c.min) return c; }
+  return CATEGORIES[CATEGORIES.length-1];
+}
+function gaugePosition(pct){
+  // 0(very poor,1%) ~ 100(superior,99%) mapped onto 0~100% rail, clipped to plate width area
+  const clamped = Math.min(99, Math.max(1, pct));
+  return ((clamped - 1) / 98) * 96; // leave a little margin so plate stays inside rail
+}
+
+let lastResult = null;
+
+/* ===================== 원본 기준표 렌더링 ===================== */
+const CAT_GROUPS = [
+  {label:'매우 훌륭함', span:2},
+  {label:'훌륭함', span:3},
+  {label:'우수함', span:4},
+  {label:'양호함', span:4},
+  {label:'부족함', span:4},
+  {label:'매우 부족함', span:4}
+];
+let refGender = 'M';
+
+function renderRefTable(){
+  const table = document.getElementById('ref-table');
+  const data = refGender === 'M' ? MALE : FEMALE;
+  const highlightAge = (lastResult && lastResult.gender === refGender) ? lastResult.ageGroup : null;
+  const highlightPct = (lastResult && lastResult.gender === refGender) ? lastResult.pct : null;
+
+  let head = '<thead><tr><th>백분위</th><th>등급</th>';
+  AGE_GROUPS.forEach(ag=>{
+    head += `<th${ag===highlightAge?' class="hl-col"':''}>${ag}${ag==='60+'?'':'세'}</th>`;
+  });
+  head += '</tr></thead>';
+
+  let body = '<tbody>';
+  let catRemain = CAT_GROUPS[0].span, catIdx = 0;
+  PERCENTILES.forEach((pct, rowIdx)=>{
+    const isHlRow = highlightPct === pct;
+    body += `<tr${isHlRow?' class="hl-row"':''}>`;
+    body += `<td class="pct-cell">${pct}</td>`;
+    if(catRemain === CAT_GROUPS[catIdx].span){
+      body += `<td class="cat-cell" rowspan="${CAT_GROUPS[catIdx].span}">${CAT_GROUPS[catIdx].label}</td>`;
+    }
+    catRemain--;
+    if(catRemain === 0 && catIdx < CAT_GROUPS.length-1){ catIdx++; catRemain = CAT_GROUPS[catIdx].span; }
+    AGE_GROUPS.forEach(ag=>{
+      const v = data[ag][rowIdx];
+      const isHlCol = ag === highlightAge;
+      body += `<td${isHlCol?' class="hl-col"':''}>${v.toFixed(2)}</td>`;
+    });
+    body += '</tr>';
+  });
+  body += '</tbody>';
+
+  table.innerHTML = head + body;
+}
+
+document.querySelectorAll('.seg [data-refgender]').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.seg [data-refgender]').forEach(b=>b.classList.remove('on'));
+    btn.classList.add('on');
+    refGender = btn.dataset.refgender;
+    renderRefTable();
+  });
+});
+
+renderRefTable();
+
+/* ===================== 탭 전환 ===================== */
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-'+btn.dataset.tab).classList.add('active');
+    if(btn.dataset.tab === 'rank') loadRanking();
+  });
+});
+
+/* ===================== 성별 토글 ===================== */
+let gender = 'M';
+document.querySelectorAll('.seg [data-gender]').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.seg [data-gender]').forEach(b=>b.classList.remove('on'));
+    btn.classList.add('on');
+    gender = btn.dataset.gender;
+  });
+});
+
+/* ===================== 측정 로직 ===================== */
+
+document.getElementById('btn-measure').addEventListener('click', ()=>{
+  const name = document.getElementById('in-name').value.trim() || '익명';
+  const age = parseFloat(document.getElementById('in-age').value);
+  const weight = parseFloat(document.getElementById('in-weight').value);
+  const oneRM = parseFloat(document.getElementById('in-1rm').value);
+
+  if(!age || !weight || !oneRM || age<10 || age>99 || weight<=0 || oneRM<=0){
+    alert('나이, 체중, 1RM 값을 정확히 입력해주세요.');
+    return;
+  }
+
+  const ratio = oneRM / weight;
+  const ageGroup = getAgeGroup(age);
+  const table = gender === 'M' ? MALE : FEMALE;
+  const pct = findPercentile(ratio, table[ageGroup]);
+  const cat = getCategory(pct);
+
+  lastResult = {name, gender, age, weight, oneRM, ratio, ageGroup, pct, cat};
+
+  document.getElementById('res-context').textContent = `${gender==='M'?'남성':'여성'} · ${ageGroup}세 그룹 기준`;
+  document.getElementById('res-ratio').textContent = ratio.toFixed(2);
+  const badge = document.getElementById('res-badge');
+  badge.textContent = cat.label;
+  badge.style.background = cat.color;
+  badge.style.color = '#111';
+  document.getElementById('res-note').textContent = `상위 약 ${100-pct}% (백분위 ${pct}%ile) 수준입니다.`;
+  document.getElementById('gauge-plate').style.left = gaugePosition(pct)+'%';
+
+  const rx = RX[cat.key];
+  document.getElementById('rx-title').textContent = rx.title;
+  document.getElementById('rx-split').textContent = rx.split;
+  document.getElementById('rx-list').innerHTML = rx.exercises.map(ex=>`
+    <div class="rx-ex">
+      <div class="rx-ex-name">${ex.name}</div>
+      <div class="rx-ex-meta">
+        <span><b>${ex.scheme}</b></span>
+        <span>${ex.intensity}</span>
+        <span>휴식 ${ex.rest}</span>
+      </div>
+    </div>`).join('');
+  document.getElementById('rx-note').textContent = rx.note;
+
+  document.getElementById('result').style.display = 'block';
+  document.getElementById('result').scrollIntoView({behavior:'smooth', block:'start'});
+
+  // 기준표를 내 성별 표로 맞추고 내 위치를 하이라이트
+  refGender = gender;
+  document.querySelectorAll('.seg [data-refgender]').forEach(b=>{
+    b.classList.toggle('on', b.dataset.refgender === refGender);
+  });
+  renderRefTable();
+});
+
+/* ===================== 랭킹: 저장소 (Firebase Realtime Database) =====================
+   아래 FIREBASE_DB_URL에 본인의 Firebase Realtime Database URL을 넣어야
+   전 세계 방문자가 같은 랭킹을 공유해서 보게 됩니다. (설정 방법은 대화에서 안내)
+   예: 'https://your-project-default-rtdb.asia-southeast1.firebasedatabase.app'
+*/
+const FIREBASE_DB_URL = 'https://ict-bench-default-rtdb.firebaseio.com';
+
+function rankingConfigured(){ return !!FIREBASE_DB_URL; }
+
+async function submitRecord(record){
+  if(!rankingConfigured()) return false;
+  try{
+    const res = await fetch(FIREBASE_DB_URL + '/records.json', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(record)
+    });
+    return res.ok;
+  }catch(e){
+    console.error('저장 실패', e);
+    return false;
+  }
+}
+
+document.getElementById('btn-submit-rank').addEventListener('click', async ()=>{
+  if(!lastResult) return;
+  if(!rankingConfigured()){
+    alert('공유 랭킹 저장소가 아직 연결되지 않았습니다. 관리자에게 문의해주세요.');
+    return;
+  }
+  const btn = document.getElementById('btn-submit-rank');
+  btn.disabled = true; btn.textContent = '저장 중...';
+  const ok = await submitRecord({
+    name: lastResult.name,
+    gender: lastResult.gender,
+    age: lastResult.age,
+    ageGroup: lastResult.ageGroup,
+    ratio: Number(lastResult.ratio.toFixed(3)),
+    oneRM: lastResult.oneRM,
+    weight: lastResult.weight,
+    categoryLabel: lastResult.cat.label,
+    percentile: lastResult.pct,
+    reps: null,
+    ts: Date.now()
+  });
+  btn.disabled = false;
+  btn.textContent = ok ? '랭킹에 등록되었습니다 ✓' : '저장 실패, 다시 시도해주세요';
+  if(ok){
+    localStorage_myLastName = lastResult.name;
+    setTimeout(()=>{ btn.textContent = '이 기록 랭킹에 올리기'; }, 2500);
+    document.querySelector('.tab-btn[data-tab="rank"]').click();
+  }
+});
+
+let localStorage_myLastName = null;
+
+async function loadRanking(){
+  const listEl = document.getElementById('rank-list');
+  if(!rankingConfigured()){
+    listEl.innerHTML = `<div class="empty-state">공유 랭킹 저장소가 아직 연결되지 않았습니다.<br/>지금은 이 화면을 보는 사람들끼리 기록이 공유되지 않아요.</div>`;
+    return;
+  }
+  listEl.innerHTML = `<div class="empty-state">불러오는 중...</div>`;
+  try{
+    const res = await fetch(FIREBASE_DB_URL + '/records.json');
+    const data = await res.json();
+    const records = data ? Object.values(data) : [];
+    if(records.length === 0){
+      listEl.innerHTML = `<div class="empty-state">아직 등록된 기록이 없습니다.<br/>측정 탭에서 결과를 확인한 뒤 '랭킹에 올리기'를 눌러보세요.</div>`;
+      return;
+    }
+    records.sort((a,b)=> b.ratio - a.ratio);
+    listEl.innerHTML = records.map((r,i)=>{
+      const isMe = localStorage_myLastName && r.name === localStorage_myLastName;
+      return `
+      <div class="rank-row ${i===0?'top1':''}">
+        <div class="place">${i+1}</div>
+        <div>
+          <div class="name">${escapeHtml(r.name)}${isMe?'<span class="me-tag">ME</span>':''}</div>
+          <div class="meta">${r.gender==='M'?'남':'여'} · ${r.ageGroup}세 · ${r.categoryLabel}${r.reps?` · ${r.reps}회`:''}</div>
+        </div>
+        <div class="ratio">${r.ratio.toFixed(2)}<span class="cat">체중비</span></div>
+      </div>`;
+    }).join('');
+  }catch(e){
+    console.error(e);
+    listEl.innerHTML = `<div class="empty-state">랭킹을 불러오지 못했습니다. 새로고침을 눌러 다시 시도해주세요.</div>`;
+  }
+}
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+document.getElementById('btn-refresh-rank').addEventListener('click', loadRanking);
+
+/* ===================== 모션 측정 (MediaPipe Pose) ===================== */
+
+/* ===================== 1RM 간접 측정 헬퍼 ===================== */
+// 헬퍼 탭 전환
+document.querySelectorAll('.helper-tab').forEach(t=>{
+  t.addEventListener('click',()=>{
+    document.querySelectorAll('.helper-tab').forEach(x=>x.classList.remove('on'));
+    t.classList.add('on');
+    document.getElementById('hp-reps').style.display = t.dataset.h==='reps'?'block':'none';
+    document.getElementById('hp-grip').style.display = t.dataset.h==='grip'?'block':'none';
+  });
+});
+
+// 반복수 기반 1RM (Epley + Brzycki 평균)
+document.getElementById('btn-calc-1rm').addEventListener('click',()=>{
+  const w = parseFloat(document.getElementById('h-weight').value);
+  const r = parseInt(document.getElementById('h-reps').value);
+  const out = document.getElementById('h-reps-result');
+  if(!w||!r||r<2||r>12){
+    out.innerHTML='무게와 반복 횟수(2~12회)를 입력해주세요. 13회 이상은 추정 오차가 커서 지원하지 않아요.';
+    out.classList.add('show');return;
+  }
+  const epley = w*(1+r/30);
+  const brzycki = w*36/(37-r);
+  const est = (epley+brzycki)/2;
+  out.innerHTML = `추정 1RM: <b>${est.toFixed(1)}kg</b><br>
+    <span style="font-size:11px;color:var(--muted)">Epley ${epley.toFixed(1)}kg · Brzycki ${brzycki.toFixed(1)}kg의 평균</span><br>
+    <span class="apply-link" onclick="applyEst(${est.toFixed(1)})">↑ 위 1RM 칸에 적용하기</span>`;
+  out.classList.add('show');
+});
+
+// 악력 기반 벤치 1RM 예측
+document.getElementById('btn-calc-grip').addEventListener('click',()=>{
+  const g = parseFloat(document.getElementById('h-grip').value);
+  const out = document.getElementById('h-grip-result');
+  if(!g||g<5){out.innerHTML='최대 악력을 입력해주세요.';out.classList.add('show');return;}
+  // 악력-벤치프레스 상관 연구 기반 근사 계수 (개인차 큼)
+  const isMale = gender==='M';
+  const coef = isMale ? 1.9 : 1.25;
+  const est = g*coef;
+  const lo = est*0.8, hi = est*1.2;
+  out.innerHTML = `예측 벤치 1RM: <b>${est.toFixed(0)}kg</b> <span style="font-size:11px">(범위 ${lo.toFixed(0)}~${hi.toFixed(0)}kg)</span><br>
+    <span style="font-size:11px;color:var(--muted)">악력과 벤치프레스는 상관관계가 높지만(r≈0.7) 개인차가 크므로 참고용입니다. 훈련 경력이 많을수록 실제 1RM이 예측치보다 높은 경향이 있어요.</span><br>
+    <span class="apply-link" onclick="applyEst(${est.toFixed(1)})">↑ 위 1RM 칸에 적용하기</span>`;
+  out.classList.add('show');
+});
+window.applyEst = function(v){
+  document.getElementById('in-1rm').value = v;
+  document.getElementById('in-1rm').scrollIntoView({behavior:'smooth',block:'center'});
+};
+
+let poseLandmarker = null;
+let camStream = null;
+let rafId = null;
+let repCount = 0;
+let phase = 'up'; // 'up' | 'down'
+let angleSmooth = null;
+const video = document.getElementById('cam-video');
+const canvas = document.getElementById('cam-canvas');
+const ctx = canvas.getContext('2d');
+
+// 폼 체크 / 위험 지수 상태
+let tiltSamples = [], archSamples = [];       // 현재 렙 진행 중 프레임 샘플
+let tiltRepAvgs = [], archRepAvgs = [];       // 렙별 평균값 누적
+let currentMode = 'live';                     // 'live' | 'photo'
+let photoLandmarker = null;                   // 사진 분석 전용 (IMAGE 모드)
+let photoImg = null;
+
+/* ── 랜드마크 스무딩 (EMA) ──
+   프레임별 좌표 떨림을 지수이동평균으로 완화해 모션 튐을 줄인다.
+   visibility가 낮은 프레임은 좌표 갱신을 건너뛰어 순간 튐을 막는다. */
+let smoothLm = null;
+const SMOOTH_A = 0.45;
+function smoothLandmarks(lm){
+  if(!smoothLm){
+    smoothLm = lm.map(p=>({x:p.x, y:p.y, visibility:p.visibility||0}));
+    return smoothLm;
+  }
+  for(let i=0;i<lm.length;i++){
+    const cur=lm[i], prev=smoothLm[i];
+    const vis = cur.visibility||0;
+    if(vis<0.2){ prev.visibility=vis; continue; }
+    prev.x += (cur.x-prev.x)*SMOOTH_A;
+    prev.y += (cur.y-prev.y)*SMOOTH_A;
+    prev.visibility = vis;
+  }
+  return smoothLm;
+}
+
+/* ── 렙 상태 전환 확인 프레임 ──
+   각도가 문턱값을 잠깐 넘었다가 돌아오는 튐으로 렙이 잘못 잡히지 않도록,
+   연속 CONFIRM_FRAMES 프레임 동안 조건이 유지될 때만 상태를 바꾼다. */
+const CONFIRM_FRAMES = 4;
+let downFrames = 0, upFrames = 0;
+
+/* ── 고스트 렙 비교 ──
+   가장 안정적이었던(락아웃 좌우차·기울기가 작은) 렙의 팔 궤적을
+   어깨 중점 기준 상대좌표로 저장해두고, 다음 렙 진행 시 겹쳐 그린다.
+   진행도는 시간이 아니라 팔꿈치 각도(85°~155°)로 정렬해 렙마다 속도가
+   달라도 같은 국면끼리 비교되도록 한다. */
+let repTrajectory = [];   // 현재 렙 진행 중 프레임 샘플
+let bestGhost = null;     // { trajectory, score, repIndex }
+let ghostEnabled = true;
+
+function angleAt(a,b,c){
+  // angle at point b, given points a-b-c (x,y)
+  const v1 = {x:a.x-b.x, y:a.y-b.y};
+  const v2 = {x:c.x-b.x, y:c.y-b.y};
+  const dot = v1.x*v2.x + v1.y*v2.y;
+  const m1 = Math.hypot(v1.x,v1.y), m2 = Math.hypot(v2.x,v2.y);
+  if(m1===0||m2===0) return null;
+  let cos = dot/(m1*m2);
+  cos = Math.min(1,Math.max(-1,cos));
+  return Math.acos(cos) * 180/Math.PI;
+}
+
+/* ===================== 모드 토글 (실시간 카메라 / 사진 분석) ===================== */
+document.querySelectorAll('.mode-toggle button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.mode-toggle button').forEach(b=>b.classList.remove('on'));
+    btn.classList.add('on');
+    currentMode = btn.dataset.mode;
+    switchMode(currentMode);
+  });
+});
+
+function switchMode(mode){
+  const photoEmpty = document.getElementById('photo-empty');
+  const liveBtns = document.getElementById('live-btns');
+  const photoBtns = document.getElementById('photo-btns');
+  const lockoutPanel = document.getElementById('lockout-panel');
+  const hudRep = document.getElementById('hud-rep');
+
+  if(mode==='photo'){
+    if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
+    if(rafId) cancelAnimationFrame(rafId);
+    video.classList.add('hidden');
+    liveBtns.classList.add('hidden');
+    photoBtns.classList.remove('hidden');
+    lockoutPanel.style.opacity = '0.4';
+    hudRep.classList.add('hidden');
+    canvas.style.transform = 'none'; // 업로드 사진은 좌우 반전 없이 원본 그대로
+    if(!photoImg){
+      photoEmpty.classList.remove('hidden');
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+    }
+    document.getElementById('motion-status').textContent =
+      '분석할 사진을 선택해주세요. 정면 사진은 바벨 기울기, 측면 사진은 아치 각도 분석에 적합합니다.';
+  }else{
+    photoEmpty.classList.add('hidden');
+    photoBtns.classList.add('hidden');
+    liveBtns.classList.remove('hidden');
+    video.classList.remove('hidden');
+    lockoutPanel.style.opacity = '1';
+    hudRep.classList.remove('hidden');
+    canvas.style.transform = 'scaleX(-1)';
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    document.getElementById('motion-status').textContent =
+      '카메라를 시작하면 자세 추적이 시작됩니다. 양팔이 모두 보이는 정면 촬영에서 렙 카운트와 좌우 락아웃 분석이 가장 정확합니다.';
+  }
+}
+
+document.getElementById('btn-photo-pick').addEventListener('click', ()=>{
+  document.getElementById('photo-input').click();
+});
+document.getElementById('btn-photo-clear').addEventListener('click', ()=>{
+  photoImg = null;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  document.getElementById('photo-empty').classList.remove('hidden');
+  document.getElementById('fc-tilt').textContent='--'; document.getElementById('fc-tilt').className='fc-val';
+  document.getElementById('fc-arch').textContent='--'; document.getElementById('fc-arch').className='fc-val';
+  document.getElementById('motion-status').textContent = '분석할 사진을 선택해주세요.';
+});
+
+async function initPhotoPose(){
+  const { PoseLandmarker, FilesetResolver } = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+  const filesetResolver = await FilesetResolver.forVisionTasks(
+    'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+  );
+  photoLandmarker = await PoseLandmarker.createFromOptions(filesetResolver, {
+    baseOptions:{
+      modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task',
+      delegate:'GPU'
+    },
+    runningMode:'IMAGE',
+    numPoses:1
+  });
+}
+
+document.getElementById('photo-input').addEventListener('change', async function(){
+  const file = this.files[0];
+  if(!file) return;
+  const status = document.getElementById('motion-status');
+  status.textContent = '사진을 불러오는 중...';
+  try{
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    await new Promise((res,rej)=>{ img.onload=res; img.onerror=()=>rej(new Error('이미지를 열 수 없습니다')); img.src=url; });
+    photoImg = img;
+
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    document.getElementById('cam-wrap').style.aspectRatio = img.naturalWidth+'/'+img.naturalHeight;
+    document.getElementById('cam-wrap').style.maxHeight = '70vh';
+
+    if(!photoLandmarker){
+      status.textContent = '사진 분석 모델을 불러오는 중...';
+      await initPhotoPose();
+    }
+    document.getElementById('photo-empty').classList.add('hidden');
+    status.textContent = '분석 중...';
+    analyzePhoto(img);
+  }catch(e){
+    console.error(e);
+    status.textContent = '사진 분석 중 오류가 발생했습니다. (' + (e.message||e) + ')';
+  }
+  this.value = '';
+});
+
+function analyzePhoto(img){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(img,0,0,canvas.width,canvas.height);
+
+  const result = photoLandmarker.detect(img);
+  const status = document.getElementById('motion-status');
+  if(!result.landmarks || result.landmarks.length===0){
+    status.textContent = '사람을 인식하지 못했습니다. 전신(어깨~엉덩이)이 잘 보이는 사진으로 다시 시도해주세요.';
+    return;
+  }
+  const lm = result.landmarks[0];
+  const pxp = p=>({x:p.x*canvas.width, y:p.y*canvas.height, visibility:p.visibility});
+  const Lsh=pxp(lm[11]), Lel=pxp(lm[13]), Lwr=pxp(lm[15]);
+  const Rsh=pxp(lm[12]), Rel=pxp(lm[14]), Rwr=pxp(lm[16]);
+  const Lhip=pxp(lm[23]), Rhip=pxp(lm[24]);
+  const visL = Math.min(Lsh.visibility||0, Lel.visibility||0, Lwr.visibility||0);
+  const visR = Math.min(Rsh.visibility||0, Rel.visibility||0, Rwr.visibility||0);
+
+  ctx.lineWidth=3; ctx.lineCap='round';
+  if(visL>0.35){ ctx.strokeStyle='#5AA8F0'; ctx.beginPath(); ctx.moveTo(Lsh.x,Lsh.y); ctx.lineTo(Lel.x,Lel.y); ctx.lineTo(Lwr.x,Lwr.y); ctx.stroke(); }
+  if(visR>0.35){ ctx.strokeStyle='#FF5A2E'; ctx.beginPath(); ctx.moveTo(Rsh.x,Rsh.y); ctx.lineTo(Rel.x,Rel.y); ctx.lineTo(Rwr.x,Rwr.y); ctx.stroke(); }
+  [Lsh,Lel,Lwr,Rsh,Rel,Rwr,Lhip,Rhip].forEach(p=>{
+    if((p.visibility||0)<0.3) return;
+    ctx.beginPath(); ctx.arc(p.x,p.y,6,0,Math.PI*2); ctx.fillStyle='#EDEDE7'; ctx.fill();
+  });
+
+  if((Lwr.visibility||0)>0.3 && (Rwr.visibility||0)>0.3){
+    const tiltDeg = Math.atan(Math.abs(Lwr.y-Rwr.y)/Math.max(1,Math.abs(Lwr.x-Rwr.x)))*180/Math.PI;
+    updateTiltDisplay(tiltDeg);
+  }else{
+    document.getElementById('fc-tilt').textContent='--';
+    document.getElementById('fc-tilt').className='fc-val';
+    document.getElementById('fc-tilt-note').textContent='양 손목이 모두 보이지 않아 측정할 수 없습니다.';
+  }
+
+  if((Lhip.visibility||0)>0.3 && (Rhip.visibility||0)>0.3 && (Lsh.visibility||0)>0.3 && (Rsh.visibility||0)>0.3){
+    const shMidX=(Lsh.x+Rsh.x)/2, shMidY=(Lsh.y+Rsh.y)/2;
+    const hipMidX=(Lhip.x+Rhip.x)/2, hipMidY=(Lhip.y+Rhip.y)/2;
+    const archDeg = Math.atan2(Math.abs(hipMidY-shMidY), Math.max(1,Math.abs(hipMidX-shMidX)))*180/Math.PI;
+    updateArchDisplay(archDeg);
+  }else{
+    document.getElementById('fc-arch').textContent='--';
+    document.getElementById('fc-arch').className='fc-val';
+    document.getElementById('fc-arch-note').textContent='엉덩이·어깨가 모두 보이지 않아 측정할 수 없습니다.';
+  }
+
+  status.textContent = '분석 완료. 다른 사진을 확인하려면 "사진 선택"을 다시 눌러주세요.';
+}
+
+async function initPose(){
+  const status = document.getElementById('motion-status');
+  status.textContent = '자세 인식 모델을 불러오는 중입니다...';
+  const { PoseLandmarker, FilesetResolver } = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+  const filesetResolver = await FilesetResolver.forVisionTasks(
+    'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+  );
+  poseLandmarker = await PoseLandmarker.createFromOptions(filesetResolver, {
+    baseOptions:{
+      modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task',
+      delegate:'GPU'
+    },
+    runningMode:'VIDEO',
+    numPoses:1
+  });
+  status.textContent = '모델 로드 완료. 카메라를 향해 측면 자세로 서주세요.';
+}
+
+document.getElementById('btn-cam-start').addEventListener('click', async ()=>{
+  const status = document.getElementById('motion-status');
+  const startBtn = document.getElementById('btn-cam-start');
+  startBtn.disabled = true;
+  smoothLm = null; downFrames = 0; upFrames = 0; angleSmooth = null; // 새 세션 시작 시 스무딩 초기화
+  repTrajectory = []; bestGhost = null; // 새 세션 시작 시 고스트 기준도 초기화
+  try{
+    // 1) 카메라부터 즉시 켠다 (권한 요청 + 프리뷰가 최우선)
+    camStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:640}, height:{ideal:854}}, audio:false});
+    video.srcObject = camStream;
+    await video.play();
+    canvas.width = video.videoWidth || 480;
+    canvas.height = video.videoHeight || 640;
+    status.textContent = '카메라 연결됨. AI 자세 인식 모델을 불러오는 중...';
+    startBtn.textContent = '추적 중지';
+    startBtn.disabled = false;
+    startBtn.onclick = stopCam;
+  }catch(e){
+    console.error(e);
+    status.textContent = '카메라를 시작할 수 없습니다. 브라우저 카메라 권한을 확인해주세요. (' + (e.message||e) + ')';
+    startBtn.disabled = false;
+    return;
+  }
+  // 2) 카메라가 켜진 뒤 AI 모델을 별도로 불러온다 (실패해도 카메라 화면은 유지됨)
+  try{
+    if(!poseLandmarker) await initPose();
+    status.textContent = '추적 중... 팔을 완전히 펴서 시작 자세를 잡아주세요.';
+    trackLoop();
+  }catch(e){
+    console.error(e);
+    status.textContent = 'AI 모델을 불러오지 못했습니다 (네트워크 문제일 수 있어요). 카메라는 켜져 있으니 잠시 후 "추적 중지" 후 다시 눌러 재시도해보세요. (' + (e.message||e) + ')';
+    status.className = 'status-line down';
+  }
+});
+
+function stopCam(){
+  if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
+  if(rafId) cancelAnimationFrame(rafId);
+  const startBtn = document.getElementById('btn-cam-start');
+  startBtn.textContent = '카메라 시작';
+  startBtn.onclick = ()=>document.getElementById('btn-cam-start').dispatchEvent(new Event('click'));
+  document.getElementById('motion-status').textContent = '추적이 중지되었습니다. 다시 시작하려면 버튼을 눌러주세요.';
+  location.reload(); // simplest safe reset of button handler chain
+}
+
+function trackLoop(){
+  if(!video.videoWidth){ rafId = requestAnimationFrame(trackLoop); return; }
+  const now = performance.now();
+  const result = poseLandmarker.detectForVideo(video, now);
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  if(result.landmarks && result.landmarks.length>0){
+    const lm = smoothLandmarks(result.landmarks[0]);
+    // 양팔 모두 추적 (락아웃 타이밍 분석 + 좌우 평균으로 렙 판정)
+    const pxp = p=>({x:p.x*canvas.width, y:p.y*canvas.height, visibility:p.visibility});
+    const Lsh=pxp(lm[11]), Lel=pxp(lm[13]), Lwr=pxp(lm[15]);
+    const Rsh=pxp(lm[12]), Rel=pxp(lm[14]), Rwr=pxp(lm[16]);
+    const Lhip=pxp(lm[23]), Rhip=pxp(lm[24]);
+    const visL = Math.min(Lsh.visibility||0, Lel.visibility||0, Lwr.visibility||0);
+    const visR = Math.min(Rsh.visibility||0, Rel.visibility||0, Rwr.visibility||0);
+
+    let angL = visL>0.35 ? angleAt(Lsh,Lel,Lwr) : null;
+    let angR = visR>0.35 ? angleAt(Rsh,Rel,Rwr) : null;
+
+    // 대표 각도: 양팔 평균(한쪽만 보이면 그쪽)
+    let angle = null;
+    if(angL!=null && angR!=null) angle=(angL+angR)/2;
+    else angle = angL!=null?angL:angR;
+
+    if(angle != null){
+      angleSmooth = angleSmooth==null ? angle : (angleSmooth*0.7 + angle*0.3);
+      const angDisp = Math.round(angleSmooth);
+      document.getElementById('hud-angle').textContent = `각도 ${angDisp}°`;
+      document.getElementById('stat-angle').textContent = angDisp+'°';
+
+      /* ── 고스트 렙 궤적 기록 (팔꿈치 각도 진행도 기준) ──
+         85°(바닥)~155°(락아웃)를 0~1 진행도로 정규화해, 렙 속도가 달라도
+         같은 국면끼리 비교되도록 한다. 'down' 국면(프레스 구간)에서만 기록. */
+      if(phase==='down'){
+        const progress = Math.min(1, Math.max(0, (angleSmooth-85)/(155-85)));
+        const shMidX=(Lsh.x+Rsh.x)/2, shMidY=(Lsh.y+Rsh.y)/2;
+        repTrajectory.push({
+          progress,
+          dLel:{x:Lel.x-shMidX,y:Lel.y-shMidY}, dLwr:{x:Lwr.x-shMidX,y:Lwr.y-shMidY},
+          dRel:{x:Rel.x-shMidX,y:Rel.y-shMidY}, dRwr:{x:Rwr.x-shMidX,y:Rwr.y-shMidY},
+          visL: visL>0.35, visR: visR>0.35
+        });
+        if(ghostEnabled && bestGhost){
+          drawGhost(bestGhost.trajectory, progress, shMidX, shMidY);
+        }
+      }
+
+      // chest-touch estimate (보이는 쪽 손목/어깨 기준)
+      const shRef = visL>=visR?Lsh:Rsh, wrRef = visL>=visR?Lwr:Rwr;
+      const chestNear = Math.abs(wrRef.y - shRef.y) < canvas.height*0.09 && angleSmooth < 95;
+      document.getElementById('stat-chest').textContent = chestNear ? '접촉 추정' : '미접촉';
+      const statusEl = document.getElementById('motion-status');
+
+      /* ── 바벨 수평 기울기 (양 손목 높이차 기반) ── */
+      if((Lwr.visibility||0)>0.35 && (Rwr.visibility||0)>0.35){
+        const tiltDeg = Math.atan(Math.abs(Lwr.y-Rwr.y)/Math.max(1,Math.abs(Lwr.x-Rwr.x)))*180/Math.PI;
+        updateTiltDisplay(tiltDeg);
+        tiltSamples.push(tiltDeg);
+      }
+
+      /* ── 아치(브릿지) 각도 (어깨-엉덩이 라인) ── */
+      if((Lhip.visibility||0)>0.3 && (Rhip.visibility||0)>0.3){
+        const shMidX=(Lsh.x+Rsh.x)/2, shMidY=(Lsh.y+Rsh.y)/2;
+        const hipMidX=(Lhip.x+Rhip.x)/2, hipMidY=(Lhip.y+Rhip.y)/2;
+        const archDeg = Math.atan2(Math.abs(hipMidY-shMidY), Math.max(1,Math.abs(hipMidX-shMidX)))*180/Math.PI;
+        updateArchDisplay(archDeg);
+        archSamples.push(archDeg);
+      }
+
+      /* ── 좌우 락아웃 타이밍 기록 ──
+         다운 상태에서 올라올 때, 좌/우 팔꿈치가 각각 락아웃 기준(155°)을
+         처음 넘는 시각을 기록해 시간차(ms)를 계산한다. */
+      const LOCK_TH = 155;
+      if(phase==='down'){
+        if(angL!=null && angL>=LOCK_TH && lockT.L==null) lockT.L = now;
+        if(angR!=null && angR>=LOCK_TH && lockT.R==null) lockT.R = now;
+      }
+
+      // state machine for rep counting (짧은 튐으로 오카운트되지 않도록 연속 프레임 확인)
+      if(phase==='up'){
+        downFrames = angleSmooth < 85 ? downFrames+1 : 0;
+        if(downFrames>=CONFIRM_FRAMES){
+          phase = 'down';
+          downFrames = 0;
+          lockT = {L:null, R:null}; // 새 렙 타이밍 초기화
+          tiltSamples = []; archSamples = []; // 새 렙 폼 샘플 초기화
+          repTrajectory = []; // 새 렙 궤적 초기화
+          statusEl.textContent = '다운 포지션 감지 — 이제 밀어 올려주세요.';
+          statusEl.className = 'status-line down';
+        }
+      } else if(phase==='down'){
+        upFrames = angleSmooth > 155 ? upFrames+1 : 0;
+        if(upFrames>=CONFIRM_FRAMES){
+          phase = 'up';
+          upFrames = 0;
+          repCount++;
+          document.getElementById('stat-reps').textContent = repCount;
+          document.getElementById('hud-rep').textContent = repCount+' REP';
+          statusEl.textContent = `${repCount}회 완료! 다시 팔을 굽혀 다음 반복을 시작하세요.`;
+          statusEl.className = 'status-line ok';
+          recordLockout(repCount);
+          recordFormMetrics();
+          evaluateGhostCandidate(repCount);
+        }
+      }
+
+      // draw both arms
+      ctx.lineWidth = 3; ctx.lineCap='round';
+      if(visL>0.35){
+        ctx.strokeStyle = '#5AA8F0';
+        ctx.beginPath();
+        ctx.moveTo(Lsh.x, Lsh.y); ctx.lineTo(Lel.x, Lel.y); ctx.lineTo(Lwr.x, Lwr.y);
+        ctx.stroke();
+      }
+      if(visR>0.35){
+        ctx.strokeStyle = '#FF5A2E';
+        ctx.beginPath();
+        ctx.moveTo(Rsh.x, Rsh.y); ctx.lineTo(Rel.x, Rel.y); ctx.lineTo(Rwr.x, Rwr.y);
+        ctx.stroke();
+      }
+      [Lsh,Lel,Lwr,Rsh,Rel,Rwr,Lhip,Rhip].forEach(p=>{
+        if((p.visibility||0)<0.35) return;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 6, 0, Math.PI*2);
+        ctx.fillStyle = '#EDEDE7';
+        ctx.fill();
+      });
+    }
+  }
+  rafId = requestAnimationFrame(trackLoop);
+}
+
+/* ── 락아웃 타이밍 기록/표시 ── */
+let lockT = {L:null, R:null};
+let lockoutDiffs = []; // 렙별 (L-R) ms, 양수=왼팔이 늦음
+function recordLockout(rep){
+  if(lockT.L==null || lockT.R==null) return; // 한쪽이 안 잡히면 스킵
+  const diff = lockT.L - lockT.R; // +: 왼팔 늦음 / -: 오른팔 늦음
+  lockoutDiffs.push(diff);
+  const absD = Math.abs(diff);
+  document.getElementById('stat-lockout').textContent = absD.toFixed(0)+'ms';
+
+  // 시각화: 늦은 쪽 바가 더 길게 (200ms를 100% 스케일로)
+  const scale = v=>Math.min(100, v/200*100);
+  const late = diff>0?'L':'R';
+  document.getElementById('lo-left').style.width = (diff>0?scale(absD):8)+'%';
+  document.getElementById('lo-right').style.width = (diff<0?scale(absD):8)+'%';
+
+  // 세트 평균 및 판정
+  const avg = lockoutDiffs.reduce((a,b)=>a+b,0)/lockoutDiffs.length;
+  const avgAbs = Math.abs(avg);
+  const verdict = document.getElementById('lo-verdict');
+  if(avgAbs < 40){
+    verdict.innerHTML = `이번 렙 차이 <b>${absD.toFixed(0)}ms</b> · 세트 평균 <b>${avgAbs.toFixed(0)}ms</b> — 좌우 균형이 좋아요.`;
+  }else{
+    const lateArm = avg>0?'왼팔':'오른팔';
+    verdict.innerHTML = `이번 렙 차이 <b>${absD.toFixed(0)}ms</b> · 세트 평균 <b>${avgAbs.toFixed(0)}ms</b> — <b>${lateArm}</b>이 일관되게 늦게 펴지고 있어요. ${lateArm} 쪽 삼두·어깨 보조운동을 권장합니다.`;
+  }
+  // 렙 로그
+  const log = document.getElementById('lo-log');
+  const row = document.createElement('div');
+  row.textContent = `REP ${rep}: ${diff>0?'왼팔':'오른팔'} +${absD.toFixed(0)}ms 늦음`;
+  log.prepend(row);
+}
+
+/* ── 바벨 기울기 / 아치 각도 표시 ── */
+function updateTiltDisplay(deg){
+  const el = document.getElementById('fc-tilt');
+  el.textContent = deg.toFixed(1)+'°';
+  el.className = 'fc-val ' + (deg<4?'ok':deg<10?'warn':'bad');
+  document.getElementById('fc-tilt-note').textContent =
+    deg<4 ? '수평이 잘 유지되고 있어요.' : deg<10 ? '약간 기울어져 있어요.' : '기울기가 큽니다. 좌우 힘 배분을 확인하세요.';
+}
+function archClass(deg){
+  if(deg>=5 && deg<=20) return 'ok';
+  if((deg>=2 && deg<5) || (deg>20 && deg<=28)) return 'warn';
+  return 'bad';
+}
+function updateArchDisplay(deg){
+  const el = document.getElementById('fc-arch');
+  el.textContent = deg.toFixed(1)+'°';
+  const cls = archClass(deg);
+  el.className = 'fc-val ' + cls;
+  document.getElementById('fc-arch-note').textContent =
+    cls==='ok' ? '적정 범위의 아치입니다.' :
+    cls==='warn' ? '아치가 다소 평평하거나 큽니다.' :
+    '아치가 너무 평평하거나 과도합니다. 무리하지 말고 코치 확인을 권장해요.';
+}
+
+/* ── 렙 완료 시 폼 지표 저장 + 위험 지수 갱신 ── */
+function recordFormMetrics(){
+  if(tiltSamples.length){
+    tiltRepAvgs.push(tiltSamples.reduce((a,b)=>a+b,0)/tiltSamples.length);
+  }
+  if(archSamples.length){
+    archRepAvgs.push(archSamples.reduce((a,b)=>a+b,0)/archSamples.length);
+  }
+  updateRiskIndex();
+}
+
+/* ── 고스트 렙: 방금 끝난 렙을 평가해 기존 기준보다 안정적이면 교체 ── */
+function evaluateGhostCandidate(repNum){
+  if(repTrajectory.length < 6) return; // 샘플이 너무 적으면 신뢰하지 않음
+  let score = 0, weightSum = 0;
+  if(lockoutDiffs.length){
+    score += Math.min(100, Math.abs(lockoutDiffs[lockoutDiffs.length-1])/150*100) * 0.5;
+    weightSum += 0.5;
+  }
+  if(tiltRepAvgs.length){
+    score += Math.min(100, tiltRepAvgs[tiltRepAvgs.length-1]/15*100) * 0.5;
+    weightSum += 0.5;
+  }
+  if(weightSum===0) return;
+  const normScore = score/weightSum;
+
+  const status = document.getElementById('ghost-status');
+  if(!bestGhost || normScore < bestGhost.score){
+    bestGhost = { trajectory: repTrajectory.slice(), score: normScore, repIndex: repNum };
+    status.innerHTML = `<b>${repNum}번째 렙</b>이 가장 안정적이어서 고스트 기준으로 저장됐어요. (안정도 점수 ${normScore.toFixed(0)})`;
+  }else{
+    status.innerHTML = `이번 렙(${repNum}회차)은 기존 고스트(${bestGhost.repIndex}회차, 점수 ${bestGhost.score.toFixed(0)})보다 안정적이지 않아 유지합니다.`;
+  }
+}
+
+/* ── 고스트 궤적에서 현재 진행도(progress)와 가장 가까운 샘플 찾기 ── */
+function findClosestProgress(trajectory, progress){
+  let best = null, bestDiff = Infinity;
+  for(const s of trajectory){
+    const d = Math.abs(s.progress - progress);
+    if(d < bestDiff){ bestDiff = d; best = s; }
+  }
+  return best;
+}
+
+/* ── 현재 프레임의 어깨 중점 기준으로 고스트 팔 그리기 ── */
+function drawGhost(trajectory, progress, shMidX, shMidY){
+  const s = findClosestProgress(trajectory, progress);
+  if(!s) return;
+  ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.setLineDash([6,5]);
+  if(s.visL){
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.beginPath();
+    ctx.moveTo(shMidX, shMidY);
+    ctx.lineTo(shMidX+s.dLel.x, shMidY+s.dLel.y);
+    ctx.lineTo(shMidX+s.dLwr.x, shMidY+s.dLwr.y);
+    ctx.stroke();
+  }
+  if(s.visR){
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.beginPath();
+    ctx.moveTo(shMidX, shMidY);
+    ctx.lineTo(shMidX+s.dRel.x, shMidY+s.dRel.y);
+    ctx.lineTo(shMidX+s.dRwr.x, shMidY+s.dRwr.y);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+}
+
+document.getElementById('btn-ghost-toggle').addEventListener('click', function(){
+  ghostEnabled = !ghostEnabled;
+  this.textContent = ghostEnabled ? '고스트 표시 끄기' : '고스트 표시 켜기';
+});
+
+/* ── 부상 위험 지수 (락아웃 좌우차 40% + 바벨 기울기 35% + 아치 이상 25%) ── */
+function updateRiskIndex(){
+  if(lockoutDiffs.length===0 && tiltRepAvgs.length===0 && archRepAvgs.length===0) return;
+
+  const lockAvg = lockoutDiffs.length ? lockoutDiffs.reduce((a,b)=>a+Math.abs(b),0)/lockoutDiffs.length : 0;
+  const lockScore = Math.min(100, lockAvg/150*100);
+
+  const tiltAvg = tiltRepAvgs.length ? tiltRepAvgs.reduce((a,b)=>a+b,0)/tiltRepAvgs.length : 0;
+  const tiltScore = Math.min(100, tiltAvg/15*100);
+
+  const archOutlierRatio = archRepAvgs.length
+    ? archRepAvgs.filter(a=>a<5||a>20).length/archRepAvgs.length : 0;
+  const archScore = archOutlierRatio*100;
+
+  const total = lockScore*0.4 + tiltScore*0.35 + archScore*0.25;
+  const rounded = Math.round(total);
+  const cls = rounded<30?'ok':rounded<60?'warn':'bad';
+
+  const numEl = document.getElementById('risk-num');
+  numEl.textContent = rounded;
+  numEl.className = 'risk-score-num '+cls;
+  document.getElementById('risk-marker').style.left = Math.min(96,rounded)+'%';
+
+  const verdict = document.getElementById('risk-verdict');
+  if(cls==='ok'){
+    verdict.innerHTML = `<b>안전</b> 범위입니다. 좌우 균형과 바벨 궤적이 안정적이에요.`;
+  }else if(cls==='warn'){
+    verdict.innerHTML = `<b>주의</b> 수준입니다. 아래 세부 지표를 확인하고 폼을 점검해보세요.`;
+  }else{
+    verdict.innerHTML = `<b>위험</b> 수준입니다. 무게를 낮추고 좌우 균형·아치 자세부터 교정하는 것을 권장합니다.`;
+  }
+  document.getElementById('risk-factors').textContent =
+    `락아웃 좌우차 기여 ${(lockScore*0.4).toFixed(0)}점 · 바벨 기울기 기여 ${(tiltScore*0.35).toFixed(0)}점 · 아치 이상 기여 ${(archScore*0.25).toFixed(0)}점 (총 ${rounded}점)`;
+}
+
+document.getElementById('btn-cam-reset').addEventListener('click', ()=>{
+  repCount = 0; phase='up';
+  lockT={L:null,R:null}; lockoutDiffs=[];
+  tiltSamples=[]; archSamples=[]; tiltRepAvgs=[]; archRepAvgs=[];
+  smoothLm=null; downFrames=0; upFrames=0; angleSmooth=null;
+  repTrajectory=[]; // 진행 중이던 궤적만 초기화 (고스트 기준은 세트가 바뀌어도 유지)
+  document.getElementById('stat-reps').textContent = '0';
+  document.getElementById('hud-rep').textContent = '0 REP';
+  document.getElementById('stat-lockout').textContent = '--';
+  document.getElementById('lo-left').style.width='0%';
+  document.getElementById('lo-right').style.width='0%';
+  document.getElementById('lo-log').innerHTML='';
+  document.getElementById('lo-verdict').textContent='렙을 수행하면 어느 팔이 먼저 펴지는지 좌우 시간차(ms)를 분석합니다. 정면 촬영에서 가장 정확합니다.';
+  document.getElementById('fc-tilt').textContent='--'; document.getElementById('fc-tilt').className='fc-val';
+  document.getElementById('fc-tilt-note').textContent='양 손목 높이 차이로 추정. 정면 촬영 권장.';
+  document.getElementById('fc-arch').textContent='--'; document.getElementById('fc-arch').className='fc-val';
+  document.getElementById('fc-arch-note').textContent='엉덩이·어깨 라인 각도. 측면 촬영 권장.';
+  document.getElementById('risk-num').textContent='--'; document.getElementById('risk-num').className='risk-score-num';
+  document.getElementById('risk-marker').style.left='0%';
+  document.getElementById('risk-verdict').textContent='세트를 진행하면 락아웃 좌우차·바벨 기울기·아치 각도를 종합해 위험 지수를 계산합니다.';
+  document.getElementById('risk-factors').textContent='';
+  document.getElementById('motion-status').textContent = '카운트가 초기화되었습니다.';
+  document.getElementById('motion-status').className = 'status-line';
+});
+
+document.getElementById('btn-save-set').addEventListener('click', async ()=>{
+  if(repCount === 0){ alert('저장할 반복 기록이 없습니다. 먼저 카메라로 측정해주세요.'); return; }
+  if(!rankingConfigured()){ alert('공유 랭킹 저장소가 아직 연결되지 않았습니다. 관리자에게 문의해주세요.'); return; }
+  const name = (lastResult && lastResult.name) || prompt('이름을 입력해주세요 (랭킹에 표시됩니다):', '익명');
+  if(!name) return;
+  const btn = document.getElementById('btn-save-set');
+  btn.disabled = true; btn.textContent = '저장 중...';
+  const base = lastResult || {};
+  const ok = await submitRecord({
+    name: name,
+    gender: base.gender || gender,
+    age: base.age || null,
+    ageGroup: base.ageGroup || '-',
+    ratio: base.ratio ? Number(base.ratio.toFixed(3)) : 0,
+    oneRM: base.oneRM || null,
+    weight: base.weight || null,
+    categoryLabel: base.cat ? base.cat.label : '모션 세트 기록',
+    percentile: base.pct || null,
+    reps: repCount,
+    ts: Date.now()
+  });
+  btn.disabled = false;
+  btn.textContent = ok ? '저장 완료 ✓' : '저장 실패';
+  if(ok){
+    localStorage_myLastName = name;
+    setTimeout(()=>{ btn.textContent = '이 세트 기록 저장'; }, 2000);
+  }
+});
+
+// 초기 로딩 시 랭킹 미리 불러오기
+loadRanking();
+</script></body>
+</html>
