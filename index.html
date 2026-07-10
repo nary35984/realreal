@@ -446,8 +446,9 @@ button,.btn,input,select,textarea,[role="button"]{touch-action:manipulation;}
   <!-- ============ TAB 2: 모션 측정 ============ -->
   <div class="panel" id="panel-motion">
     <div class="mode-toggle">
-      <button type="button" class="on" data-mode="live">실시간 카메라</button>
-      <button type="button" data-mode="photo">저장된 사진으로 확인</button>
+      <button type="button" class="on" data-mode="live">실시간</button>
+      <button type="button" data-mode="photo">사진</button>
+      <button type="button" data-mode="video">영상</button>
     </div>
 
     <div class="cam-wrap" id="cam-wrap">
@@ -529,14 +530,21 @@ button,.btn,input,select,textarea,[role="button"]{touch-action:manipulation;}
     <div class="status-line" id="motion-status">카메라를 시작하면 자세 추적이 시작됩니다. 양팔이 모두 보이는 정면 촬영에서 렙 카운트와 좌우 락아웃 분석이 가장 정확합니다.</div>
 
     <div class="motion-btns" id="live-btns">
-      <button class="btn-primary" id="btn-cam-start" style="flex:1;">카메라 시작</button>
+      <button class="btn-primary" id="btn-cam-start" style="flex:1.4;">카메라 시작</button>
+      <button class="btn-secondary" id="btn-cam-flip" style="flex:1;">📷 후면</button>
       <button class="btn-secondary" id="btn-cam-reset" style="flex:1;">리셋</button>
     </div>
     <div class="motion-btns hidden" id="photo-btns">
       <button class="btn-primary" id="btn-photo-pick" style="flex:1;">사진 선택</button>
       <button class="btn-secondary" id="btn-photo-clear" style="flex:1;">지우기</button>
     </div>
+    <div class="motion-btns hidden" id="video-btns">
+      <button class="btn-primary" id="btn-video-pick" style="flex:1.4;">영상 선택</button>
+      <button class="btn-secondary" id="btn-video-pause" style="flex:1;">일시정지</button>
+      <button class="btn-secondary" id="btn-cam-reset2" style="flex:1;">리셋</button>
+    </div>
     <input type="file" id="photo-input" accept="image/*" style="display:none">
+    <input type="file" id="video-input" accept="video/*" style="display:none">
     <button class="btn-secondary" id="btn-save-set">이 세트 기록 저장</button>
 
     <p class="cam-note">
@@ -1022,6 +1030,17 @@ let repTrajectory = [];   // 현재 렙 진행 중 프레임 샘플
 let bestGhost = null;     // { trajectory, score, repIndex }
 let ghostEnabled = true;
 
+/* ── 카메라 방향 / 영상 파일 ── */
+let camFacing = 'user';   // 'user'(전면) | 'environment'(후면)
+let videoFileUrl = null;
+
+function applyFacingStyle(){
+  // 전면 카메라는 거울 반전, 후면은 원본 그대로
+  const t = camFacing==='user' ? 'scaleX(-1)' : 'none';
+  video.style.transform = t;
+  canvas.style.transform = t;
+}
+
 function angleAt(a,b,c){
   // angle at point b, given points a-b-c (x,y)
   const v1 = {x:a.x-b.x, y:a.y-b.y};
@@ -1044,37 +1063,56 @@ document.querySelectorAll('.mode-toggle button').forEach(btn=>{
   });
 });
 
+function stopAllSources(){
+  if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
+  if(rafId){ cancelAnimationFrame(rafId); rafId=null; }
+  if(videoFileUrl){ URL.revokeObjectURL(videoFileUrl); videoFileUrl=null; }
+  video.srcObject=null; video.removeAttribute('src'); video.load();
+}
+
 function switchMode(mode){
   const photoEmpty = document.getElementById('photo-empty');
   const liveBtns = document.getElementById('live-btns');
   const photoBtns = document.getElementById('photo-btns');
+  const videoBtns = document.getElementById('video-btns');
   const lockoutPanel = document.getElementById('lockout-panel');
   const hudRep = document.getElementById('hud-rep');
+  const camWrap = document.getElementById('cam-wrap');
+
+  stopAllSources();
+  [liveBtns,photoBtns,videoBtns].forEach(el=>el.classList.add('hidden'));
+  photoEmpty.classList.add('hidden');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
 
   if(mode==='photo'){
-    if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
-    if(rafId) cancelAnimationFrame(rafId);
     video.classList.add('hidden');
-    liveBtns.classList.add('hidden');
     photoBtns.classList.remove('hidden');
     lockoutPanel.style.opacity = '0.4';
     hudRep.classList.add('hidden');
     canvas.style.transform = 'none'; // 업로드 사진은 좌우 반전 없이 원본 그대로
-    if(!photoImg){
-      photoEmpty.classList.remove('hidden');
-      ctx.clearRect(0,0,canvas.width,canvas.height);
-    }
+    if(!photoImg) photoEmpty.classList.remove('hidden');
     document.getElementById('motion-status').textContent =
       '분석할 사진을 선택해주세요. 정면 사진은 바벨 기울기, 측면 사진은 아치 각도 분석에 적합합니다.';
-  }else{
-    photoEmpty.classList.add('hidden');
-    photoBtns.classList.add('hidden');
-    liveBtns.classList.remove('hidden');
+  }else if(mode==='video'){
     video.classList.remove('hidden');
+    videoBtns.classList.remove('hidden');
     lockoutPanel.style.opacity = '1';
     hudRep.classList.remove('hidden');
-    canvas.style.transform = 'scaleX(-1)';
-    ctx.clearRect(0,0,canvas.width,canvas.height);
+    // 업로드 영상: 반전 없음, 전체 보이게
+    video.style.transform='none'; canvas.style.transform='none';
+    video.style.objectFit='contain'; canvas.style.objectFit='contain';
+    document.getElementById('motion-status').textContent =
+      '촬영해둔 벤치프레스 영상을 선택하면 렙 카운트·락아웃·폼 분석이 실행됩니다.';
+  }else{ // live
+    video.classList.remove('hidden');
+    liveBtns.classList.remove('hidden');
+    lockoutPanel.style.opacity = '1';
+    hudRep.classList.remove('hidden');
+    applyFacingStyle();
+    video.style.objectFit='cover'; canvas.style.objectFit='cover';
+    camWrap.style.aspectRatio=''; camWrap.style.maxHeight='';
+    document.getElementById('btn-cam-start').textContent='카메라 시작';
+    document.getElementById('btn-cam-start').disabled=false;
     document.getElementById('motion-status').textContent =
       '카메라를 시작하면 자세 추적이 시작됩니다. 양팔이 모두 보이는 정면 촬영에서 렙 카운트와 좌우 락아웃 분석이 가장 정확합니다.';
   }
@@ -1090,6 +1128,79 @@ document.getElementById('btn-photo-clear').addEventListener('click', ()=>{
   document.getElementById('fc-tilt').textContent='--'; document.getElementById('fc-tilt').className='fc-val';
   document.getElementById('fc-arch').textContent='--'; document.getElementById('fc-arch').className='fc-val';
   document.getElementById('motion-status').textContent = '분석할 사진을 선택해주세요.';
+});
+
+/* ── 전면/후면 카메라 전환 ── */
+document.getElementById('btn-cam-flip').addEventListener('click', async function(){
+  camFacing = camFacing==='user' ? 'environment' : 'user';
+  this.textContent = camFacing==='user' ? '📷 후면' : '🤳 전면';
+  // 이미 추적 중이면 새 방향으로 스트림 재시작
+  if(camStream){
+    camStream.getTracks().forEach(t=>t.stop());
+    try{
+      camStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:camFacing, width:{ideal:640}, height:{ideal:854}}, audio:false});
+      video.srcObject = camStream;
+      await video.play();
+      canvas.width = video.videoWidth || 480;
+      canvas.height = video.videoHeight || 640;
+      applyFacingStyle();
+      smoothLm = null; // 화면이 바뀌므로 스무딩 초기화
+    }catch(e){
+      document.getElementById('motion-status').textContent = '카메라 전환 실패: '+(e.message||e);
+    }
+  }else{
+    applyFacingStyle();
+  }
+});
+
+/* ── 영상 파일 분석 ── */
+document.getElementById('btn-video-pick').addEventListener('click', ()=>{
+  document.getElementById('video-input').click();
+});
+document.getElementById('video-input').addEventListener('change', async function(){
+  const file = this.files[0];
+  if(!file) return;
+  const status = document.getElementById('motion-status');
+  try{
+    status.textContent = '영상을 불러오는 중...';
+    stopAllSources();
+    videoFileUrl = URL.createObjectURL(file);
+    video.src = videoFileUrl;
+    video.loop = true; video.muted = true; video.playsInline = true;
+    await new Promise((res,rej)=>{ video.onloadedmetadata=res; video.onerror=()=>rej(new Error('영상을 열 수 없습니다')); });
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    // 영상 비율에 맞춰 화면 영역 조정
+    const camWrap = document.getElementById('cam-wrap');
+    camWrap.style.aspectRatio = video.videoWidth+'/'+video.videoHeight;
+    camWrap.style.maxHeight = '70vh';
+
+    if(!poseLandmarker){
+      status.textContent = 'AI 자세 인식 모델을 불러오는 중...';
+      await initPose();
+    }
+    await video.play();
+    // 분석 상태 초기화 후 추적 시작
+    smoothLm=null; downFrames=0; upFrames=0; angleSmooth=null;
+    repTrajectory=[]; bestGhost=null; phase='up';
+    if(rafId) cancelAnimationFrame(rafId);
+    trackLoop();
+    status.textContent = '영상 분석 중입니다. 영상은 반복 재생됩니다.';
+    document.getElementById('btn-video-pause').textContent='일시정지';
+  }catch(e){
+    console.error(e);
+    status.textContent = '영상 분석 중 오류: '+(e.message||e);
+  }
+  this.value='';
+});
+document.getElementById('btn-video-pause').addEventListener('click', function(){
+  if(!video.src) return;
+  if(video.paused){ video.play(); this.textContent='일시정지'; }
+  else{ video.pause(); this.textContent='재생'; }
+});
+// 영상 모드의 리셋 버튼은 기존 리셋과 동일 동작
+document.getElementById('btn-cam-reset2').addEventListener('click', ()=>{
+  document.getElementById('btn-cam-reset').click();
 });
 
 async function initPhotoPose(){
@@ -1212,9 +1323,10 @@ document.getElementById('btn-cam-start').addEventListener('click', async ()=>{
   repTrajectory = []; bestGhost = null; // 새 세션 시작 시 고스트 기준도 초기화
   try{
     // 1) 카메라부터 즉시 켠다 (권한 요청 + 프리뷰가 최우선)
-    camStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:640}, height:{ideal:854}}, audio:false});
+    camStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:camFacing, width:{ideal:640}, height:{ideal:854}}, audio:false});
     video.srcObject = camStream;
     await video.play();
+    applyFacingStyle();
     canvas.width = video.videoWidth || 480;
     canvas.height = video.videoHeight || 640;
     status.textContent = '카메라 연결됨. AI 자세 인식 모델을 불러오는 중...';
